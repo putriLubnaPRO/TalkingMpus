@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mpus si Kucing Lucu</title>
+    <style>
+        body {
+            margin: 0;
+            background: #87CEEB; /* Warna langit biru cerah */
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100vh;
+            touch-action: manipulation; /* Menghilangkan delay sentuhan di tablet */
+            transition: background 1s ease;
+        }
+
+        /* Mode Malam saat tidur */
+        body.night-mode { background: #2c3e50; }
+
+        /* Panel Status */
+        .stats {
+            display: flex;
+            gap: 15px;
+            width: 90%;
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        .bar-container { flex: 1; text-align: center; font-size: 16px; font-weight: bold; color: #333; }
+        .bar { width: 100%; height: 25px; background: #ddd; border-radius: 12px; overflow: hidden; margin-top: 8px; border: 2px solid #bbb; }
+        .fill { height: 100%; transition: width 0.3s ease, background 0.3s ease; }
+
+        /* Area Kucing */
+        #game-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 100%;
+        }
+
+        #cat {
+            font-size: 180px; /* Ukuran besar untuk tablet */
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.3));
+        }
+
+        /* Animasi saat kucing disentuh */
+        #cat:active { transform: scale(0.9) rotate(10deg); }
+        .bounce { animation: bounce 0.5s ease infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-20px); } }
+
+        /* Balon Percakapan */
+        .speech-bubble {
+            position: absolute;
+            top: 10%;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 20px;
+            border: 3px solid #333;
+            font-weight: bold;
+            font-size: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            max-width: 250px;
+            text-align: center;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+        .speech-bubble::after {
+            content: ''; position: absolute; bottom: -15px; left: 50%;
+            border-width: 15px 15px 0; border-style: solid;
+            border-color: #333 transparent transparent transparent;
+            transform: translateX(-50%);
+        }
+
+        /* Tombol Kontrol */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            width: 90%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            font-size: 22px;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 30px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            outline: none;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        button:active { transform: translateY(5px); }
+
+        .btn-makan { background: #f39c12; box-shadow: 0 8px 0 #d35400; }
+        .btn-makan:active { box-shadow: 0 0 0 #d35400; }
+        
+        .btn-main { background: #2ecc71; box-shadow: 0 8px 0 #27ae60; }
+        .btn-main:active { box-shadow: 0 0 0 #27ae60; }
+        
+        .btn-tidur { background: #9b59b6; box-shadow: 0 8px 0 #8e44ad; }
+        .btn-tidur:active { box-shadow: 0 0 0 #8e44ad; }
+
+    </style>
+</head>
+<body>
+
+    <div class="stats">
+        <div class="bar-container">
+            🍖 Lapar
+            <div class="bar"><div id="bar-lapar" class="fill" style="width: 100%; background: #2ecc71;"></div></div>
+        </div>
+        <div class="bar-container">
+            🧶 Senang
+            <div class="bar"><div id="bar-senang" class="fill" style="width: 100%; background: #2ecc71;"></div></div>
+        </div>
+        <div class="bar-container">
+            ⚡ Energi
+            <div class="bar"><div id="bar-energi" class="fill" style="width: 100%; background: #3498db;"></div></div>
+        </div>
+    </div>
+
+    <div id="game-area">
+        <div id="speech" class="speech-bubble">Halo! Aku Mpus!</div>
+        <div id="cat" class="bounce">🐱</div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-makan" onclick="makan()">🍖 Kasih Makan</button>
+        <button class="btn-main" onclick="main()">⚽ Ajak Main</button>
+        <button class="btn-tidur" id="btn-tidur" onclick="toggleTidur()">🌙 Tidur</button>
+    </div>
+
+    <script>
+        // Status awal kucing
+        let lapar = 100;
+        let senang = 100;
+        let energi = 100;
+        let isTidur = false;
+
+        const cat = document.getElementById('cat');
+        const speech = document.getElementById('speech');
+        const btnTidur = document.getElementById('btn-tidur');
+
+        // Fungsi memperbarui warna dan panjang bar
+        function updateUI() {
+            // Jaga agar nilai tidak kurang dari 0 atau lebih dari 100
+            lapar = Math.max(0, Math.min(100, lapar));
+            senang = Math.max(0, Math.min(100, senang));
+            energi = Math.max(0, Math.min(100, energi));
+
+            document.getElementById('bar-lapar').style.width = lapar + '%';
+            document.getElementById('bar-lapar').style.background = lapar > 40 ? '#2ecc71' : '#e74c3c';
+
+            document.getElementById('bar-senang').style.width = senang + '%';
+            document.getElementById('bar-senang').style.background = senang > 40 ? '#2ecc71' : '#e74c3c';
+
+            document.getElementById('bar-energi').style.width = energi + '%';
+            document.getElementById('bar-energi').style.background = energi > 30 ? '#3498db' : '#e74c3c';
+        }
+
+        // Fungsi untuk kucing berbicara dan berekspresi (Talking Angela Feature)
+        function bicara(teks, emoji) {
+            cat.innerText = emoji;
+            speech.innerText = teks;
+            speech.style.opacity = 1;
+
+            // Fitur Text-to-Speech agar kucing bersuara!
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Hentikan suara sebelumnya
+                let suara = new SpeechSynthesisUtterance(teks);
+                suara.lang = 'id-ID';
+                suara.pitch = 1.8; // Suara imut / tinggi
+                suara.rate = 1.2;  // Sedikit cepat
+                window.speechSynthesis.speak(suara);
+            }
+
+            // Kembalikan ke wajah normal setelah 2.5 detik
+            setTimeout(() => {
+                speech.style.opacity = 0;
+                if(!isTidur) cat.innerText = '🐱';
+            }, 2500);
+        }
+
+        // Interaksi Sentuhan (Elus / Pukul Kucing)
+        cat.addEventListener('pointerdown', () => {
+            if (isTidur) {
+                bicara('Mmmh.. 5 menit lagi...', '😴');
+                return;
+            }
+            
+            const reaksi = [
+                { teks: "Meong! Geli tau!", emoji: "😹" },
+                { teks: "Purrrrrr...", emoji: "😻" },
+                { teks: "Aduh! Jangan pencet keras-keras!", emoji: "😾" },
+                { teks: "Halo majikan!", emoji: "😺" }
+            ];
+            
+            let acak = Math.floor(Math.random() * reaksi.length);
+            bicara(reaksi[acak].teks, reaksi[acak].emoji);
+            senang += 5;
+            updateUI();
+        });
+
+        // Tombol Aksi
+        function makan() {
+            if (isTidur) return bicara('Lagi tidur, jangan ganggu!', '😴');
+            if (lapar >= 100) return bicara('Perutku sudah penuh, Meong!', '😸');
+            
+            lapar += 25;
+            energi += 5;
+            bicara('Nyam nyam! Ikan rasanya enak!', '😋');
+            updateUI();
+        }
+
+        function main() {
+            if (isTidur) return bicara('Ngantuk... besok aja mainnya.', '😴');
+            if (energi < 30) return bicara('Capek banget.. Mau istirahat..', '😫');
+            
+            senang += 25;
+            energi -= 20;
+            lapar -= 10;
+            bicara('Yeeey! Tangkap bolanya!', '⚽');
+            updateUI();
+        }
+
+        function toggleTidur() {
+            isTidur = !isTidur;
+            if (isTidur) {
+                document.body.classList.add('night-mode');
+                cat.classList.remove('bounce');
+                btnTidur.innerText = '☀️ Bangun';
+                bicara('Selamat malam majikan.. Zzz..', '😴');
+            } else {
+                document.body.classList.remove('night-mode');
+                cat.classList.add('bounce');
+                btnTidur.innerText = '🌙 Tidur';
+                energi = 100; // Energi penuh saat bangun
+                bicara('Pagi yang cerah! Ayo main!', '😺');
+            }
+            updateUI();
+        }
+
+        // Game Loop (Status menurun seiring waktu)
+        setInterval(() => {
+            if (!isTidur) {
+                lapar -= 2;
+                senang -= 1;
+                energi -= 1;
+                
+                if (lapar === 20) bicara('Meoong... Aku lapar...', '😿');
+                if (energi === 20) bicara('Ngaaantukk...', '🥱');
+            } else {
+                energi += 5; // Energi pulih otomatis saat tidur
+            }
+            updateUI();
+        }, 2000); // Berkurang setiap 2 detik
+
+        // Sambutan awal
+        setTimeout(() => bicara('Halo! Sentuh aku untuk bermain!', '😺'), 1000);
+
+    </script>
+</body>
+  </html>
+  
